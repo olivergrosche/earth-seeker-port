@@ -82,6 +82,8 @@ Hold B to skip a scene.
 **Touch** (Android): the left half walks, the right half looks, a tap is A, and there are buttons for A,
 B, Z, C, + and −. Shake, 1 and 2 are not on the screen.
 
+**A new version**: close the game and copy the files from the new zip over the old ones. The folder `data`, with your game and your saves, stays.
+
 ## Building
 
 You need [Rust](https://rustup.rs) 1.100 or newer and a C compiler: MinGW-w64 `gcc` on the path for the

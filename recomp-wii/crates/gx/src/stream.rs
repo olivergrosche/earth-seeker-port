@@ -145,8 +145,8 @@ struct CopiedTexture {
     height: u32,
     /// Bytes of RAM it takes.
     size: u32,
-    /// Hash of the RAM the copy went to, as it was at the copy. The copy itself is not written
-    /// there (but see `in_ram`), so while RAM still holds these bytes, nothing else has been
+    /// Hash of the RAM the copy went to, as it was left at the copy. The copy itself is not
+    /// written there, only a mark of it (but see `in_ram`), so while RAM still holds these bytes, nothing else has been
     /// put there.
     hash: u64,
     /// The copy has been written to RAM as well (see [`CopiesToRam`]): `hash` is of its bytes.
@@ -1651,7 +1651,7 @@ impl CommandStream {
     }
 
     /// A copy to a texture. The texture the game will read back is made on the GPU, at the
-    /// address the copy goes to; RAM is left as it is.
+    /// address the copy goes to; RAM only gets a mark.
     fn copy_to_texture(&mut self, source: Rect, execute: u32, filter: CopyFilter, mem: Mem) {
         let format = (execute >> 4 & 7) | (execute >> 3 & 1) << 3;
         let half = execute >> 9 & 1 != 0;
@@ -1685,19 +1685,29 @@ impl CommandStream {
         let Some(texture_format) = texture_format else {
             return;
         };
-        let Some(ram) = mem.bytes(address, size) else {
+        if mem.bytes(address, size).is_none() {
             if let Some(id) = reused {
                 self.retired.push(id);
                 self.copies.remove(&address);
             }
             return;
-        };
-        let hash = texture::hash_bytes(ram, 0);
+        }
         let frame = self.frame_number + 1;
         let id = reused.unwrap_or_else(|| {
             self.next_copy += 1;
             COPY_ID | self.next_copy
         });
+        // The game may load over the copy just what was there before it (an archive read again
+        // to where it was the last time), which the hash would not tell from memory left alone.
+        // So the copy leaves its mark there, where the console would have written all of it.
+        // (Not for the test card, whose address is not its own.)
+        if self.copies_to_ram != CopiesToRam::Always && address != crate::card::TEXTURE_ADDRESS {
+            let mark = id.wrapping_mul(0x9E37_79B9_7F4A_7C15).to_be_bytes();
+            for at in (0..size.saturating_sub(7)).step_by(32) {
+                mem.write_bytes(address + at, &mark);
+            }
+        }
+        let hash = mem.bytes(address, size).map_or(0, |ram| texture::hash_bytes(ram, 0));
         self.copies.insert(
             address,
             CopiedTexture { id, format: texture_format, width, height, size, hash, in_ram: false, used: frame, checked: (frame, true) },
@@ -1983,6 +1993,11 @@ mod tests {
         frames
     }
 
+    /// Memory that was empty holds nothing of a copy made there but its mark.
+    fn only_marked(mem: Mem, address: u32, size: u32) -> bool {
+        mem.bytes(address, size).unwrap().chunks(32).all(|line| line[..8] != [0; 8] && line[8..] == [0; 24])
+    }
+
     fn bound(f: &Frame, i: usize) -> u64 {
         match &f.commands[i] {
             Command::Draw(d) => d.textures[0].id,
@@ -2045,7 +2060,7 @@ mod tests {
         s.extend(textured_triangle(address, texture::format::I8, 64, 32));
         s.extend(show());
         gx.write(&s, mem, &mut markers);
-        assert!(mem.bytes(address, 2048).unwrap().iter().all(|&b| b == 0));
+        assert!(only_marked(mem, address, 2048));
         // Read as IA4, which takes each of its bytes for four bits of alpha and four of
         // intensity: the copy is asked back and written where the console has it, the frame
         // ending for that before anything of the draw is in it.
@@ -2103,7 +2118,7 @@ mod tests {
         let Command::CopyToTexture(c) = frames[0].commands[0] else { panic!("no copy: {:?}", frames[0].commands) };
         assert!(frames.iter().all(|f| f.commands.iter().all(|c| !matches!(c, Command::ReadCopy(_)))));
         assert_eq!(frames[1].uploads[0].rgba[..4], [0x33; 4]);
-        assert_eq!(mem.bytes(address, 64).unwrap(), [0u8; 64]);
+        assert!(only_marked(mem, address, 64));
         assert_eq!(gx.frame.evictions, vec![c.id]);
     }
 
@@ -2124,7 +2139,7 @@ mod tests {
         gx.write(&s, mem, &mut markers);
         assert!(started.elapsed() < READBACK_WAIT);
         assert_eq!(gx.readback_failures, 2);
-        assert!(mem.bytes(address, 2048).unwrap().iter().all(|&b| b == 0));
+        assert!(only_marked(mem, address, 2048));
         // The frame was ended for each of the two.
         assert_eq!(gx.frame_number, 3);
         // A third failure is the last: after it nothing is asked, and no frame ended for it.
@@ -2208,6 +2223,7 @@ mod tests {
         }
         assert!(gx.cp == before.0 && gx.bp == expected && gx.xf == before.2);
         assert!(gx.copies.is_empty());
+        assert!(mem.bytes(crate::card::TEXTURE_ADDRESS, 2048).unwrap().iter().all(|&b| b == 0));
 
         let frames = frames.lock().unwrap();
         let frame = &frames[0];
@@ -2281,6 +2297,31 @@ mod tests {
         assert_eq!(bound[1], second.id);
         assert_ne!(bound[2], second.id);
         assert_eq!(gx.frame.evictions, vec![first.id, second.id]);
+    }
+
+    #[test]
+    fn what_is_loaded_again_over_a_copy_is_not_overwritten_by_it() {
+        let mem = Mem::new();
+        let mut gx = CommandStream::new();
+        let frames = collect_answering(&mut gx, [0x90, 0x90, 0x90, 0x40]);
+        let mut markers = Vec::new();
+        let address = 0x0010_0000;
+        const A8: u32 = 7 << 4;
+        // An archive, a copy where it was, and the same archive loaded there again: its
+        // textures lie in what was the copy's memory.
+        let archive: Vec<u8> = (0..2048u32).map(|i| (i * 7 >> 3) as u8).collect();
+        mem.write_bytes(address, &archive);
+        let mut s = copy(address, 64, 32, A8);
+        s.extend(show());
+        gx.write(&s, mem, &mut markers);
+        mem.write_bytes(address, &archive);
+        let mut s = textured_triangle(address + 1024, texture::format::I8, 32, 32);
+        s.extend(show());
+        gx.write(&s, mem, &mut markers);
+
+        assert_eq!(mem.bytes(address, 2048).unwrap(), archive);
+        let frames = frames.lock().unwrap();
+        assert!(frames.iter().flat_map(|f| &f.commands).all(|c| !matches!(c, Command::ReadCopy(_))));
     }
 
     #[test]
