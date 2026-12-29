@@ -1,0 +1,130 @@
+# Earth Seeker Port
+
+An unofficial native version of *Earth Seeker* (Wii, 2011, Japan only) for Windows and Android.
+It is a static recompilation: the game's PowerPC code is translated to Rust and compiled for your
+device, and the graphics commands are drawn with Vulkan. There is no emulator in it.
+
+**There are no game files here.** You need a disc image of your own copy, and the game is
+translated on your own PC. This project is not connected with Enterbrain, Crafts & Meister or
+Nintendo.
+
+## What it adds
+
+- Sharp pictures up to 2160 lines, full screen, and wide or tall screens filled without bars
+- **Save almost anywhere**: whenever you can move, with a loaded save. Each time, the save before it
+  is copied; five copies are kept
+- **Free camera**: the view stays where you turn it, with the right stick or a finger
+- **Faster skill growth** (2 to 16 times) and double game speed, if you want
+- Keyboard, mouse and gamepad; on Android also touch, with the left half of the screen to walk
+  and the right half to look around
+- The menu in English and German, by your system's language
+
+The settings are in the menu: `F2`, both sticks held pressed, or the ≡ button on Android. For a
+picture without bars, set "Picture shape" to "Fill the screen".
+
+## Status
+
+Tried so far: the start, the first town, fights, saving and loading. The game has not been played
+to its end yet, so expect a bug here and there. It runs at 30 pictures a second, like the original.
+
+| | Tried on |
+| --- | --- |
+| Windows 11 | AMD Radeon RX 7600M XT |
+| Android 16 | RedMagic Astra 2 (Adreno 840, with the Turnip driver) |
+
+Known limits:
+
+- Saving during a mission has hardly been tried. Loading always starts in town, and the mission begins again.
+- The Classic Controller is not there; a gamepad plays as Wii Remote and Nunchuk.
+- Other phones and tablets have not been tried. Graphics chips other than Adreno use the device's own driver.
+
+## What you need
+
+- 64-bit Windows 10 or 11, a processor with AVX2 (2013 or newer) and a graphics card with Vulkan 1.3
+- About 5 GB of free space
+- A disc image of *Earth Seeker*, game code `R8EJQC`, as `.rvz` or `.wia`
+
+The port was made and tried with the image of the **English translation 2.04 by Brand Newman**.
+The untouched Japanese image has not been tried and may not work.
+
+`.iso`, `.wbfs` and `.ciso` images are encrypted. [Dolphin](https://dolphin-emu.org) converts them
+to `.rvz` ("Convert File"). Or put your console's common key into the folder `data` as
+`common-key.bin`; it is not included here.
+
+## Playing on Windows
+
+1. Download the zip from the [releases](https://github.com/olivergrosche/earth-seeker-port/releases),
+   unpack it into a folder of its own and start `earthseeker.exe`.
+2. Choose your disc image, or drop it on the program.
+3. Wait some minutes. The game's files are copied and its code is built for your PC. If you have
+   no Rust compiler 1.100 or newer of the `x86_64-pc-windows-gnu` kind, one is downloaded from rust-lang.org (140 MB) and removed
+   afterwards.
+
+Later starts go straight into the game. Everything of yours is in the folder `data` next to the
+program: the game, your saves (`nand`, copies in `sicherung`), the settings (`optionen.ini`) and
+`log.txt`. `data/code` and `data/game` come from your game: do not share them.
+
+| Wii | Keyboard and mouse | Gamepad (Xbox names) |
+| --- | --- | --- |
+| Walk (Nunchuk stick) | W, A, S, D | left stick |
+| Camera (D-pad) | arrow keys | right stick, D-pad |
+| A | Space, Enter | A, RB |
+| B | left button, Backspace | B, RT |
+| Z (talk) | left Shift, E | X, LT |
+| C | C, middle button | LB |
+| − (menu wheel), + | Tab, Escape | View, Menu |
+| 1, 2 | 1, 2 | |
+| Shake | right button, Q | Y, R3 |
+| The port's menu | F2 | both sticks, held for a second |
+
+Hold B to skip a scene.
+
+**Touch** (Android): the left half walks, the right half looks, a tap is A, and there are buttons for A,
+B, Z, C, + and −. Shake, 1 and 2 are not on the screen.
+
+## Building
+
+You need [Rust](https://rustup.rs) 1.100 or newer and a C compiler: MinGW-w64 `gcc` on the path for the
+`x86_64-pc-windows-gnu` toolchain, which was used here, or the Visual Studio Build Tools for `-msvc`.
+
+```sh
+git clone https://github.com/olivergrosche/earth-seeker-port
+cd earth-seeker-port/port
+cargo build --release
+```
+
+The program is `port/target/release/earthseeker.exe`. Copy it into a folder of its own before you start
+it: it keeps the game and your saves next to itself, and `cargo clean` would delete them. For Android, see
+[port/android/README.md](port/android/README.md).
+
+## How it is made
+
+| Folder | What is in it |
+| --- | --- |
+| `port/es.cfg` | The addresses of the game's functions that the port replaces |
+| `port/code` | Translates the game's program and builds the library with it |
+| `port/app` | The program: start, controls, speaker, menu, comfort functions |
+| `port/android` | The Android app around it |
+| `recomp-wii` | The recompiler and what replaces the console, with changes for this game |
+| `docs/how-it-works.md` | What was found out about the game |
+
+Most comments in `port` are in German.
+
+## Thanks and licence
+
+This port stands on the work of others:
+
+- [recomp-wii](https://github.com/adriadam10/recomp-wii) and
+  [lo12-recomp](https://github.com/adriadam10/lo12-recomp) by adriadam10: the recompiler, the
+  runtime and the example this port follows. The folder `recomp-wii` is version 0.2.0 (`a7fa39b`)
+  with [our changes](docs/changes-to-recomp-wii.md).
+- [FaceShip](https://github.com/tangerineturtle1/Faceship) by tangerineturtle1, which recomp-wii comes from
+- [wiikit](https://github.com/vs-sr-dev/wiikit), [Dolphin](https://dolphin-emu.org) and
+  [libadrenotools](https://github.com/bylaws/libadrenotools)
+- Brand Newman for the English translation of the game
+- The app icon is "compass" from [Lucide](https://lucide.dev), recoloured
+  ([ISC and MIT licence](docs/licences/lucide.txt))
+
+The port was largely written by an AI (Claude), directed and play-tested by a human.
+
+Licence: [GPL-3.0-or-later](LICENSE).
