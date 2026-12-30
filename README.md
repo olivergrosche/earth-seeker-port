@@ -8,6 +8,10 @@ device, and the graphics commands are drawn with Vulkan. There is no emulator in
 translated on your own PC. This project is not connected with Enterbrain, Crafts & Meister or
 Nintendo.
 
+**Just want to play?** [Download the newest version for Windows](https://github.com/olivergrosche/earth-seeker-port/releases/latest)
+and follow [Playing on Windows](#playing-on-windows). The program sets up everything by itself.
+There is no ready-made Android app to download; it has to be [built on a PC](port/android/README.md).
+
 ## What it adds
 
 - Sharp pictures up to 2160 lines, full screen, and wide or tall screens filled without bars
@@ -84,21 +88,6 @@ B, Z, C, + and −. Shake, 1 and 2 are not on the screen.
 
 **A new version**: close the game and copy the files from the new zip over the old ones. The folder `data`, with your game and your saves, stays.
 
-## Building
-
-You need [Rust](https://rustup.rs) 1.100 or newer and a C compiler: MinGW-w64 `gcc` on the path for the
-`x86_64-pc-windows-gnu` toolchain, which was used here, or the Visual Studio Build Tools for `-msvc`.
-
-```sh
-git clone https://github.com/olivergrosche/earth-seeker-port
-cd earth-seeker-port/port
-cargo build --release
-```
-
-The program is `port/target/release/earthseeker.exe`. Copy it into a folder of its own before you start
-it: it keeps the game and your saves next to itself, and `cargo clean` would delete them. For Android, see
-[port/android/README.md](port/android/README.md).
-
 ## How it is made
 
 | Folder | What is in it |
@@ -111,6 +100,8 @@ it: it keeps the game and your saves next to itself, and `cargo clean` would del
 | `docs/how-it-works.md` | What was found out about the game |
 
 Most comments in `port` are in German.
+
+For developers: [how to build it from the source](docs/building.md).
 
 ## Thanks and licence
 
