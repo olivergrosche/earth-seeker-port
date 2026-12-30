@@ -17,7 +17,11 @@ mod script;
 mod setup;
 mod sound;
 mod speaker;
+#[cfg(windows)]
+mod start;
 mod steer;
+#[cfg(windows)]
+mod theme;
 mod words;
 
 use std::path::PathBuf;
@@ -107,7 +111,8 @@ fn main() -> AnyResult<()> {
 /// (Android fängt in `android.rs` an.)
 fn play() -> AnyResult<()> {
     wii_game::set(GAME);
-    let o = options()?;
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut o = options()?;
     let (data, disc) = (o.data.clone(), o.disc.clone());
     std::fs::create_dir_all(data.join("shots")).map_err(|e| {
         format!("{}\n{}: {e}", words::t("Hier lässt sich nichts speichern. Lege das Programm in einen eigenen Ordner.", "Nothing can be saved here. Put the program into a folder of your own."), data.display())
@@ -117,7 +122,15 @@ fn play() -> AnyResult<()> {
         setup::only_one(&data)?;
         setup::keep_log(&data);
     }
-    #[cfg(not(target_os = "android"))]
+    // `ES_START`: das Startfenster auch in einem Testlauf.
+    #[cfg(windows)]
+    if std::env::var_os("ES_CODE").is_none() {
+        let stay = !o.hidden && o.press.is_none() && o.seconds.is_none() || std::env::var_os("ES_START").is_some();
+        if (o.image.is_some() || setup::needed(&disc, &data) || stay && o.comfort.start_window) && !start::run(o.image.clone(), &disc, &data, o.hidden, stay, &mut o.comfort)? {
+            return Ok(());
+        }
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
     if std::env::var_os("ES_CODE").is_none() && (o.image.is_some() || setup::needed(&disc, &data)) && !setup::run(o.image.clone(), &disc, &data, o.hidden)? {
         return Ok(());
     }

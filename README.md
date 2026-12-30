@@ -23,7 +23,7 @@ There is no ready-made Android app to download; it has to be [built on a PC](por
   and the right half to look around
 - The menu in English and German, by your system's language
 
-The settings are in the menu: `F2`, both sticks held pressed, or the ≡ button on Android. For a
+On Windows a start window comes first, with the settings and the controls; it can be turned off. In the game, the settings are in the menu: `F2`, both sticks held pressed, or the ≡ button on Android. For a
 picture without bars, set "Picture shape" to "Fill the screen".
 
 ## Status
@@ -59,12 +59,12 @@ to `.rvz` ("Convert File"). Or put your console's common key into the folder `da
 
 1. Download the zip from the [releases](https://github.com/olivergrosche/earth-seeker-port/releases),
    unpack it into a folder of its own and start `earthseeker.exe`.
-2. Choose your disc image, or drop it on the program.
+2. Choose your disc image, or drop it on the window.
 3. Wait some minutes. The game's files are copied and its code is built for your PC. If you have
    no Rust compiler 1.100 or newer of the `x86_64-pc-windows-gnu` kind, one is downloaded from rust-lang.org (140 MB) and removed
    afterwards.
 
-Later starts go straight into the game. Everything of yours is in the folder `data` next to the
+Later starts show the start window; Enter or A on a gamepad starts the game (there it must be one that Windows takes for an Xbox gamepad). Everything of yours is in the folder `data` next to the
 program: the game, your saves (`nand`, copies in `sicherung`), the settings (`optionen.ini`) and
 `log.txt`. `data/code` and `data/game` come from your game: do not share them.
 
@@ -117,6 +117,8 @@ This port stands on the work of others:
 - Brand Newman for the English translation of the game
 - The app icon is "compass" from [Lucide](https://lucide.dev), recoloured
   ([ISC and MIT licence](docs/licences/lucide.txt))
+- The start window is set in Alegreya Sans by Juan Pablo del Peral ([licence](docs/licences/alegreya-sans.txt)).
+  Its picture is drawn by code and shows nothing from the game
 
 The port was largely written by an AI (Claude), directed and play-tested by a human.
 

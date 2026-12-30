@@ -10,6 +10,8 @@ pub const SKILLS: [u32; 5] = [1, 2, 4, 8, 16];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
+    /// Vor dem Spiel kommt das Startfenster (nur Windows).
+    pub start_window: bool,
     pub full_screen: bool,
     /// Das Bild füllt den Schirm, statt 16:9 mit Balken zu zeigen.
     pub fill: bool,
@@ -29,6 +31,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Options {
+            start_window: true,
             full_screen: true,
             fill: false,
             lines: 1440,
@@ -47,7 +50,7 @@ impl Default for Options {
 
 macro_rules! fields {
     ($each:ident) => {
-        $each!(full_screen fill lines volume skill free_camera camera_speed camera_invert tempo touch_size touch_opacity)
+        $each!(start_window full_screen fill lines volume skill free_camera camera_speed camera_invert tempo touch_size touch_opacity)
     };
 }
 

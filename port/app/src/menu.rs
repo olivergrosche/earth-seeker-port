@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use wii_render::pause::{Input, PauseMenu, Pointer, PointerButton, Triangles, Update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Row {
+pub enum Row {
     Back,
     FullScreen,
     Fill,
@@ -24,6 +24,7 @@ enum Row {
     Tempo,
     TouchSize,
     TouchOpacity,
+    StartWindow,
     Quit,
 }
 
@@ -31,13 +32,19 @@ const PHONE: bool = cfg!(target_os = "android");
 
 fn rows() -> impl Iterator<Item = Row> {
     use Row::*;
-    [Back, SaveNow, FullScreen, Fill, Lines, Volume, Skill, FreeCamera, CameraSpeed, CameraInvert, Tempo, TouchSize, TouchOpacity, Quit]
+    [Back, SaveNow, FullScreen, Fill, Lines, Volume, Skill, FreeCamera, CameraSpeed, CameraInvert, Tempo, TouchSize, TouchOpacity, StartWindow, Quit]
         .into_iter()
         .filter(|row| match row {
-            FullScreen => !PHONE,
+            FullScreen | StartWindow => !PHONE,
             TouchSize | TouchOpacity => PHONE,
             _ => true,
         })
+}
+
+/// Was sich schon im Startfenster einstellen lässt.
+#[cfg(windows)]
+pub fn start_rows() -> impl Iterator<Item = Row> {
+    rows().filter(|row| !matches!(row, Row::Back | Row::SaveNow | Row::Quit))
 }
 
 /// Der nächste Wert einer Liste, `up` aufwärts; am Ende bleibt er.
@@ -51,7 +58,7 @@ fn slide(value: u32, by: u32, least: u32, most: u32, up: bool) -> u32 {
 }
 
 impl Row {
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Row::Back => t("Zurück zum Spiel", "Back to the game"),
             Row::FullScreen => t("Vollbild", "Full screen"),
@@ -66,12 +73,13 @@ impl Row {
             Row::Tempo => t("Spieltempo", "Game speed"),
             Row::TouchSize => t("Größe der Knöpfe", "Button size"),
             Row::TouchOpacity => t("Deckkraft der Knöpfe", "Button opacity"),
+            Row::StartWindow => t("Startfenster", "Start window"),
             Row::Quit => t("Spiel beenden", "Quit the game"),
         }
     }
 
     /// Ein Satz dazu, unten im Menü.
-    fn hint(self) -> &'static str {
+    pub fn hint(self) -> &'static str {
         match self {
             Row::SaveNow => match qol::saving() {
                 Saving::Idle => t("Geht, wo man sich bewegen kann. Geladen wird immer in der Stadt, eine laufende Mission beginnt neu.", "Works wherever you can move. Loading always starts in town, and a mission starts over."),
@@ -87,15 +95,17 @@ impl Row {
             Row::CameraSpeed => t("Gilt für Finger, Stick und Tasten.", "For fingers, stick and keys."),
             Row::CameraInvert => t("Gilt mit freier Kamera.", "Works with the free camera."),
             Row::Tempo => t("Alles läuft doppelt so schnell, auch die Filme.", "Everything runs twice as fast, the films too."),
+            Row::StartWindow => t("Aus: Es geht gleich ins Spiel. Dort steht dieser Schalter im Menü (F2).", "Off: the game starts at once. This switch is in its menu too (F2)."),
             Row::Quit => t("Nicht Gespeichertes geht verloren.", "What is not saved is lost."),
         }
     }
 
-    fn value(self, o: &Options) -> String {
+    pub fn value(self, o: &Options) -> String {
         let on = |on: bool| if on { t("An", "On") } else { t("Aus", "Off") }.to_string();
         match self {
             Row::Back | Row::SaveNow | Row::Quit => String::new(),
             Row::FullScreen => on(o.full_screen),
+            Row::StartWindow => on(o.start_window),
             Row::Fill => if o.fill { t("Schirm füllen", "Fill the screen") } else { "16:9" }.into(),
             Row::Lines => format!("{} {}", o.lines, t("Zeilen", "lines")),
             Row::Volume => format!("{} %", o.volume),
@@ -109,10 +119,11 @@ impl Row {
         }
     }
 
-    fn change(self, o: &mut Options, up: bool) {
+    pub fn change(self, o: &mut Options, up: bool) {
         match self {
             Row::Back | Row::SaveNow | Row::Quit => {}
             Row::FullScreen => o.full_screen = !o.full_screen,
+            Row::StartWindow => o.start_window = !o.start_window,
             Row::Fill => o.fill = !o.fill,
             Row::Lines => o.lines = step(&LINES, o.lines, up),
             Row::Volume => o.volume = slide(o.volume, 10, 0, 100, up),
