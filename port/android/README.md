@@ -4,7 +4,7 @@ There is no finished APK: it contains the translated code of the game, which nob
 build it on your PC from your own copy, for your own device. These scripts run in Git Bash on Windows.
 
 **Needed:** an arm64 device with Android 12 or newer and Vulkan 1.3. On the PC: Rust 1.100 or
-newer and a C compiler (see the [README](../../README.md)), with `rustup target add aarch64-linux-android`, JDK 17, and the Android SDK with platform 35,
+newer and a C compiler (see [Building](../../docs/building.md)), with `rustup target add aarch64-linux-android`, JDK 17, and the Android SDK with platform 35,
 build-tools 35.0.0, platform-tools (adb) and NDK 29.0.14206865; for Adreno chips also CMake and Ninja.
 
 1. Set up the game on the PC first (see the [README](../../README.md)). You need the folder `data/game` from it.
