@@ -151,6 +151,10 @@ fn play() -> AnyResult<()> {
     let (display, mut sink) = wii_render::create(window(&o))?;
     // Japanische Konsole (0): die Übersetzung ersetzt die japanischen Texte.
     let paths = Paths { disc, nand: data.join("nand"), save_backups: None, language: Some(0), surround: Surround::Off };
+    #[cfg(target_os = "android")]
+    if std::env::var_os("ES_KERNE").is_none_or(|v| v != "0") {
+        let _ = wii_hw::GRAPHICS_THREAD.set(android::on_the_fastest_cores);
+    }
     wii_hw::install(mem, GUEST_OS, paths, || {})?;
     sound::start(if o.mute { 0.0 } else { 1.0 }, o.sound_file.as_deref())?;
     o.comfort.apply(o.mute);

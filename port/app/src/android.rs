@@ -29,6 +29,22 @@ pub unsafe extern "C" fn SDL_main(argc: c_int, argv: *const *const c_char) -> c_
     std::process::exit(0)
 }
 
+/// Legt den laufenden Thread auf die schnellsten Kerne. Das Spiel rechnet fast alles in einem, und Android ließ ihn auf einem
+/// mittleren Kern, während die schnellen schliefen.
+pub fn on_the_fastest_cores() {
+    unsafe extern "C" {
+        fn sched_setaffinity(thread: c_int, size: usize, cores: *const u64) -> c_int;
+    }
+    let speeds: Vec<(u32, u64)> = (0..64)
+        .filter_map(|core| Some((core, std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{core}/cpufreq/cpuinfo_max_freq")).ok()?.trim().parse().ok()?)))
+        .collect();
+    let fastest = speeds.iter().map(|(_, speed)| *speed).max().unwrap_or(0);
+    let cores = speeds.iter().filter(|(_, speed)| *speed == fastest).fold(0u64, |cores, (core, _)| cores | 1 << core);
+    // SAFETY: eine Maske von 64 Kernen, die der Aufruf nur liest; 0 ist dieser Thread.
+    let done = cores != 0 && unsafe { sched_setaffinity(0, size_of::<u64>(), &cores) } == 0;
+    eprintln!("[spiel] schnellste Kerne {cores:#x} ({} MHz): {}", fastest / 1000, if done { "belegt" } else { "nicht möglich" });
+}
+
 /// Was Java einer Funktion dieser Bibliothek mitgibt. Aus der Tabelle dahinter braucht es nur drei Einträge.
 type Java = *mut *const [*const c_void; 230];
 
