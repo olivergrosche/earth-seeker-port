@@ -9,8 +9,9 @@ const HOOKS: [&[(&str, GuestFn)]; 4] = [&crate::qol::HOOKS, &crate::hooks::HOOKS
 static ORIGINALS: OnceLock<&'static [Entry]> = OnceLock::new();
 
 pub fn load(folder: &Path) -> Result<(), String> {
-    // Auf Android liegt sie in der App (`ES_CODE`), am PC unter dem Stempel ihres Stands.
-    let file = std::env::var_os("ES_CODE").map_or_else(|| es_code::library(folder), Into::into);
+    // Unter dem Stempel ihres Stands. (`ES_CODE`: eine andere, `ES_CODE_FOLDER`: auf Android der private Ordner der App.)
+    let folder = std::env::var_os("ES_CODE_FOLDER").map_or_else(|| folder.to_path_buf(), Into::into);
+    let file = std::env::var_os("ES_CODE").map_or_else(|| es_code::library(&folder), Into::into);
     if !file.exists() {
         return Err(format!("{} fehlt: erst es-code laufen lassen", file.display()));
     }

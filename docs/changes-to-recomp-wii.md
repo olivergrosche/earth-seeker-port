@@ -7,7 +7,8 @@ The folder `recomp-wii` is [adriadam10/recomp-wii](https://github.com/adriadam10
   sound buffer is waited for instead of being played as silence
 - `gx`: a copy of the picture leaves a mark in memory, so that data the game loads again over it is not
   overwritten by the old copy
-- `library`: compiles the game's library for arm64 Android too, with the NDK's libraries
+- `library`: compiles the game's library for arm64 Android too, with the NDK's libraries; and on Android itself, with
+  the Rust compiler that is made for musl, started by musl's loader
 - `input`, `render`: touch controls for a game without Galaxy's pictures (the left half of the
   screen walks, the right one looks), a menu button; the picture can fill the window, and the window
   can cover the screen, while the game runs; a test window beside the screen
