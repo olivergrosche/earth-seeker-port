@@ -207,6 +207,7 @@ fn play() -> AnyResult<()> {
 
 fn window(o: &Options) -> wii_render::Options {
     use wii_settings::{Vsync, WindowMode};
+    let between = o.comfort.smooth;
     wii_render::Options {
         title: TITLE.into(),
         settings: wii_render::Settings {
@@ -214,8 +215,15 @@ fn window(o: &Options) -> wii_render::Options {
             lines: Some(o.lines.unwrap_or(o.comfort.lines)),
             msaa: 1,
             anisotropy: 8,
-            vsync: if o.hidden { Vsync::Off } else { Vsync::On },
-            interpolate: false,
+            vsync: if o.hidden && !between { Vsync::Off } else { Vsync::On },
+            interpolate: between,
+            frame_cap: o.comfort.settings().graphics.framerate_cap,
+            frame_cap_custom: o.comfort.settings().graphics.framerate_custom,
+            dump: std::env::var("ES_BILDER").ok().and_then(|what| {
+                // `ES_BILDER=ordner,900,960`: jedes gezeigte Bild dieser Nummern als PNG (mit WII_DUMP_SHOWN).
+                let mut parts = what.split(',');
+                Some(wii_render::Dump { dir: parts.next()?.into(), every: 1, from: parts.next()?.parse().ok()?, to: parts.next()?.parse().ok(), blend: None, steps: Vec::new() })
+            }),
             cache_dir: Some(o.data.join("cache")),
             ..wii_render::example_settings()
         },

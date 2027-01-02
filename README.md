@@ -14,6 +14,7 @@ and follow [Playing on Windows](#playing-on-windows) or [Playing on Android](#pl
 ## What it adds
 
 - Sharp pictures up to 2160 lines, full screen, and wide or tall screens filled without bars
+- **Smoother motion**, if you want: 60 pictures a second instead of the game's 30. The game itself keeps its speed
 - **Save almost anywhere**: whenever you can move, with a loaded save. Each time, the save before it
   is copied; five copies are kept
 - **Free camera**: the view stays where you turn it, with the right stick or a finger
@@ -25,10 +26,14 @@ and follow [Playing on Windows](#playing-on-windows) or [Playing on Android](#pl
 On Windows a start window comes first, with the settings and the controls; it can be turned off. In the game, the settings are in the menu: `F2`, both sticks held pressed, or the ≡ button on Android. For a
 picture without bars, set "Picture shape" to "Fill the screen".
 
+"Smoother motion" is off at first. The port then draws pictures between those of the game. Your device has more to draw, the game answers a
+little later, and it only works at game speed 1×.
+
 ## Status
 
 Tried so far: the start, the first town, fights, saving and loading. The game has not been played
-to its end yet, so expect a bug here and there. It runs at 30 pictures a second, like the original.
+to its end yet, so expect a bug here and there. The game runs at 30 pictures a second, like the original,
+or shows 60 with "Smoother motion".
 
 | | Tried on |
 | --- | --- |

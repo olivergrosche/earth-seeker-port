@@ -607,7 +607,7 @@ impl Start<'_> {
     fn wait(&mut self, canvas: &Canvas, stay: bool) -> Step<bool> {
         let mut pads = wii_input::XInputPads::new();
         // Was beim Öffnen gehalten wird, ist noch keine Wahl.
-        let mut held = [true; 6];
+        let (mut held, mut hold) = ([true; 6], menu::Hold::default());
         let mut shown = (0, "");
         let mut mouse = POINT { x: -1, y: -1 };
         loop {
@@ -621,6 +621,15 @@ impl Start<'_> {
                 }
                 if GetForegroundWindow() == self.window {
                     let now = buttons(&mut pads);
+                    let four = |held: &[bool; 6]| [held[0], held[1], held[2], held[3]];
+                    let again = hold.again(four(&now), four(&held), std::time::Instant::now());
+                    let items = self.items();
+                    let slides = matches!(items.get(self.at), Some(Item::Set(row)) if row.value(self.options).ends_with('%'));
+                    for (event, goes) in [(Event::Up, again[0] && self.at > 0), (Event::Down, again[1] && self.at + 1 < items.len()), (Event::Left, again[2] && slides), (Event::Right, again[3] && slides)] {
+                        if goes {
+                            put(event);
+                        }
+                    }
                     for (i, event) in [Event::Up, Event::Down, Event::Left, Event::Right, Event::Accept, Event::Back].into_iter().enumerate() {
                         if now[i] && !held[i] {
                             put(event);

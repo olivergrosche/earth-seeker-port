@@ -16,6 +16,8 @@ pub struct Options {
     /// Das Bild füllt den Schirm, statt 16:9 mit Balken zu zeigen.
     pub fill: bool,
     pub lines: u32,
+    /// Zwischenbilder (`wii_render::interpolate`): 60 statt 30 Bilder/s, das Spiel selbst bleibt bei 30.
+    pub smooth: bool,
     pub volume: u32,
     pub skill: u32,
     pub free_camera: bool,
@@ -35,6 +37,7 @@ impl Default for Options {
             full_screen: true,
             fill: false,
             lines: 1440,
+            smooth: false,
             volume: 100,
             skill: 1,
             free_camera: true,
@@ -50,7 +53,7 @@ impl Default for Options {
 
 macro_rules! fields {
     ($each:ident) => {
-        $each!(start_window full_screen fill lines volume skill free_camera camera_speed camera_invert tempo touch_size touch_opacity)
+        $each!(start_window full_screen fill lines smooth volume skill free_camera camera_speed camera_invert tempo touch_size touch_opacity)
     };
 }
 
@@ -121,7 +124,11 @@ impl Options {
         all.graphics.anisotropy = 8;
         all.graphics.texture_filter = TextureFilter::Game;
         all.graphics.vsync = Vsync::On;
-        all.graphics.frame_interpolation = false;
+        all.graphics.frame_interpolation = self.smooth;
+        // (Ein Tablet mit 120 Hz zeichnete sonst mehr als doppelt so viele Bilder wie nötig.)
+        if cfg!(target_os = "android") {
+            (all.graphics.framerate_cap, all.graphics.framerate_custom) = (wii_settings::FramerateCap::Custom, 60);
+        }
         (all.display.width, all.display.height) = (1600, 900);
         all.input = keys::settings();
         all.input.touch_size = self.touch_size as f32 / 100.0;
@@ -139,7 +146,7 @@ mod tests {
 
     #[test]
     fn what_is_written_is_read_again_and_nonsense_is_not() {
-        let options = Options { fill: true, skill: 8, volume: 30, ..Options::default() };
+        let options = Options { fill: true, smooth: true, skill: 8, volume: 30, ..Options::default() };
         assert_eq!(Options::parse(&options.text()), options);
         assert_eq!(Options::parse("skill = 7\nlines = x\nvolume=900\n???"), Options::default());
     }

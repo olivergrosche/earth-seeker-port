@@ -7,6 +7,7 @@ use egui::epaint::{ImageData, Primitive};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Rounding, Stroke, pos2, vec2};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
+use std::time::{Duration, Instant};
 use wii_render::pause::{Input, PauseMenu, Pointer, PointerButton, Triangles, Update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +16,7 @@ pub enum Row {
     FullScreen,
     Fill,
     Lines,
+    Smooth,
     Volume,
     SaveNow,
     Skill,
@@ -32,7 +34,7 @@ const PHONE: bool = cfg!(target_os = "android");
 
 fn rows() -> impl Iterator<Item = Row> {
     use Row::*;
-    [Back, SaveNow, FullScreen, Fill, Lines, Volume, Skill, FreeCamera, CameraSpeed, CameraInvert, Tempo, TouchSize, TouchOpacity, StartWindow, Quit]
+    [Back, SaveNow, FullScreen, Fill, Lines, Smooth, Volume, Skill, FreeCamera, CameraSpeed, CameraInvert, Tempo, TouchSize, TouchOpacity, StartWindow, Quit]
         .into_iter()
         .filter(|row| match row {
             FullScreen | StartWindow => !PHONE,
@@ -64,6 +66,7 @@ impl Row {
             Row::FullScreen => t("Vollbild", "Full screen"),
             Row::Fill => t("Bildformat", "Picture shape"),
             Row::Lines => t("Auflösung", "Resolution"),
+            Row::Smooth => t("Flüssigere Bewegungen", "Smoother motion"),
             Row::Volume => t("Lautstärke", "Volume"),
             Row::SaveNow => t("Jetzt speichern", "Save now"),
             Row::Skill => t("Fertigkeiten steigern", "Skill growth"),
@@ -90,6 +93,7 @@ impl Row {
             },
             Row::Back | Row::FullScreen | Row::Volume | Row::TouchSize | Row::TouchOpacity | Row::Lines => "",
             Row::Fill => t("Ohne Balken sieht man etwas mehr nach oben und unten. Anzeigen werden leicht gestreckt.", "Without bars you see a little more above and below. The displays are stretched slightly."),
+            Row::Smooth => t("Zeichnet Bilder zwischen den 30 des Spiels, reagiert etwas später. Nur bei Spieltempo 1×.", "Draws pictures between the game's 30, answers a little later. Only at game speed 1×."),
             Row::Skill => t("So viele Punkte bringt jeder Treffer. Die Grenze durch die Geschichte bleibt.", "How many points each hit brings. The limit set by the story stays."),
             Row::FreeCamera => t("Der Blick bleibt, wo er ist, statt zum Horizont zurückzukehren.", "The view stays where it is instead of going back to the horizon."),
             Row::CameraSpeed => t("Gilt für Finger, Stick und Tasten.", "For fingers, stick and keys."),
@@ -108,6 +112,7 @@ impl Row {
             Row::StartWindow => on(o.start_window),
             Row::Fill => if o.fill { t("Schirm füllen", "Fill the screen") } else { "16:9" }.into(),
             Row::Lines => format!("{} {}", o.lines, t("Zeilen", "lines")),
+            Row::Smooth => on(o.smooth),
             Row::Volume => format!("{} %", o.volume),
             Row::Skill => format!("{}×", o.skill),
             Row::FreeCamera => on(o.free_camera),
@@ -126,6 +131,7 @@ impl Row {
             Row::StartWindow => o.start_window = !o.start_window,
             Row::Fill => o.fill = !o.fill,
             Row::Lines => o.lines = step(&LINES, o.lines, up),
+            Row::Smooth => o.smooth = !o.smooth,
             Row::Volume => o.volume = slide(o.volume, 10, 0, 100, up),
             Row::Skill => o.skill = step(&SKILLS, o.skill, up),
             Row::FreeCamera => o.free_camera = !o.free_camera,
@@ -138,6 +144,31 @@ impl Row {
     }
 }
 
+/// Gehaltene Richtungen (hoch, runter, links, rechts): Nach kurzem Warten gelten sie immer wieder.
+#[derive(Default)]
+pub struct Hold([Option<Instant>; 4]);
+
+impl Hold {
+    const WAITS: Duration = Duration::from_millis(400);
+    const EVERY: Duration = Duration::from_millis(70);
+
+    /// Welche jetzt noch einmal gelten. `was`: was beim letzten Mal gehalten war.
+    pub fn again(&mut self, now: [bool; 4], was: [bool; 4], time: Instant) -> [bool; 4] {
+        std::array::from_fn(|i| {
+            let due = &mut self.0[i];
+            if !now[i] {
+                *due = None;
+            } else if !was[i] {
+                *due = Some(time + Self::WAITS);
+            } else if due.is_some_and(|due| due <= time) {
+                *due = Some(time + Self::EVERY);
+                return true;
+            }
+            false
+        })
+    }
+}
+
 pub struct Menu {
     data: PathBuf,
     mute: bool,
@@ -147,6 +178,7 @@ pub struct Menu {
     open: bool,
     at: usize,
     last: wii_input::Nav,
+    hold: Hold,
     ctx: egui::Context,
     /// Die Schriftzeichen, wie egui sie nach und nach anlegt.
     letters: (Vec<u8>, [usize; 2]),
@@ -157,7 +189,7 @@ pub struct Menu {
 
 impl Menu {
     pub fn new(data: PathBuf, options: Options, mute: bool, hidden: bool) -> Menu {
-        Menu { data, mute, hidden, options, open: false, at: 0, last: Default::default(), ctx: egui::Context::default(), letters: (Vec::new(), [0; 2]), places: Vec::new(), clicks: Vec::new() }
+        Menu { data, mute, hidden, options, open: false, at: 0, last: Default::default(), hold: Hold::default(), ctx: egui::Context::default(), letters: (Vec::new(), [0; 2]), places: Vec::new(), clicks: Vec::new() }
     }
 
     /// Wählt oder ändert die Zeile und sagt, ob das Spiel enden soll.
@@ -259,6 +291,7 @@ impl PauseMenu for Menu {
         self.open = open;
         qol::UNSEEN.store(false, Relaxed);
         self.clicks.clear();
+        self.hold = Hold::default();
         // Was beim Öffnen gehalten wird, ist noch keine Wahl.
         self.last = wii_input::Nav { up: true, down: true, left: true, right: true, accept: true, back: true, ..Default::default() };
     }
@@ -275,7 +308,16 @@ impl PauseMenu for Menu {
             self.at = rows().position(|row| row == Row::SaveNow).unwrap_or(0);
         }
         let before = self.options.clone();
-        let last = std::mem::replace(&mut self.last, input.nav);
+        let mut last = std::mem::replace(&mut self.last, input.nav);
+        let four = |nav: &wii_input::Nav| [nav.up, nav.down, nav.left, nav.right];
+        let [up, down, left, right] = self.hold.again(four(&input.nav), four(&last), Instant::now());
+        // Gehalten hält die Wahl am Ende an, und nur Werte in Prozent laufen weiter.
+        let count = rows().count();
+        let slides = rows().nth(self.at).is_some_and(|row| row.value(&self.options).ends_with('%'));
+        last.up &= !(up && self.at > 0);
+        last.down &= !(down && self.at + 1 < count);
+        last.left &= !(left && slides);
+        last.right &= !(right && slides);
         let nav = input.nav;
         let all: Vec<Row> = rows().collect();
         let mut quit = false;
@@ -323,6 +365,39 @@ impl PauseMenu for Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn down_held_goes_to_the_last_row_and_stays_there() {
+        let mut menu = Menu::new(std::env::temp_dir().join("fd-gehalten"), Options::default(), true, true);
+        menu.open(true);
+        let mut hold = |menu: &mut Menu, down: bool, time: u64| {
+            let end = Instant::now() + Duration::from_millis(time);
+            while Instant::now() < end {
+                let nav = wii_input::Nav { down, ..Default::default() };
+                menu.update(Input { nav, pad: true, size: [1280.0, 720.0], pixels_per_point: 1.0 });
+                std::thread::sleep(Duration::from_millis(8));
+            }
+        };
+        hold(&mut menu, false, 20);
+        hold(&mut menu, true, 200);
+        assert_eq!(menu.at, 1);
+        hold(&mut menu, true, 400 + 90 * rows().count() as u64);
+        assert_eq!(menu.at, rows().count() - 1);
+    }
+
+    #[test]
+    fn a_held_direction_goes_on_after_a_moment() {
+        let (mut hold, start) = (Hold::default(), Instant::now());
+        let (down, none) = ([false, true, false, false], [false; 4]);
+        let at = |ms| start + Duration::from_millis(ms);
+        assert_eq!(hold.again(down, none, at(0)), none);
+        assert_eq!(hold.again(down, down, at(390)), none);
+        assert_eq!(hold.again(down, down, at(400)), down);
+        assert_eq!(hold.again(down, down, at(450)), none);
+        assert_eq!(hold.again(down, down, at(470)), down);
+        // Was schon beim Öffnen gehalten war, gilt nicht.
+        assert_eq!(Hold::default().again(down, down, at(9000)), none);
+    }
 
     #[test]
     fn values_stop_at_their_ends_and_every_row_can_be_drawn() {
